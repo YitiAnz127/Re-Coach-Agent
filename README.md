@@ -2,7 +2,7 @@
 
 [简体中文](README.md) | [English](README_EN.md)
 
-> 面向机器学习与深度学习学习场景的个性化知识讲解与人机复盘 Agent
+> 面向机器学习与深度学习的个性化导师。说明你卡在哪里，给出「先看公式，再讲直觉」这样的反馈；在后续讲解中，可以看到哪些偏好被用到了。
 
 [![Tests](https://github.com/YitiAnz127/Re-Coach-Agent/actions/workflows/test.yml/badge.svg)](https://github.com/YitiAnz127/Re-Coach-Agent/actions/workflows/test.yml) [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
@@ -15,6 +15,8 @@
 ## 🚀 快速开始
 
 ### 使用 Docker（推荐）
+
+准备好 Docker 和 Docker Compose 2.24 或更高版本。在新的原生 Linux 安装上，如果使用常规 rootful Docker，先在仓库根目录运行 `sudo install -d -o 10001 -g 10001 -m 0750 data`，让容器中的服务用户可以创建 SQLite 数据库。
 
 ```bash
 # 克隆项目
@@ -42,10 +44,13 @@ docker compose up -d --force-recreate backend
 
 详见 [LLM 配置指南](recoach-server/README_LLM_CONFIG.md)。
 
+**体验一次学习会话。** 打开 [Web 客户端](http://127.0.0.1:4173)，先输入「以后讲概念先给公式再讲直觉」，再问「我想看反向传播的公式推导，从定义开始」。在 **Performance → 本次个性化依据** 查看这一轮采用了哪条偏好。使用真实后端时，刷新页面可恢复当前会话；纯前端演示的对话只保存在当前页面。
+
 ### 本地开发
 
 ```powershell
-# 后端（在后端项目根目录执行，即能看到 app/ 的目录）
+# 在仓库根目录打开第一个终端
+cd recoach-server
 uv venv --python 3.11 .venv
 uv pip install --python .venv -r requirements.txt
 Copy-Item .env.example .env
@@ -55,7 +60,8 @@ Copy-Item .env.example .env
 > 本地开发装 `requirements.txt`，**不要**装 `requirements.lock.txt`：锁文件由 Linux 的 `pip freeze` 生成、不保留环境标记，其中的 `uvloop` 在 Windows 上无法编译，会让整条安装失败。锁文件是给镜像用的。
 
 ```bash
-# 前端（在前端项目根目录执行）
+# 在仓库根目录打开第二个终端
+cd recoach-frontend
 npm ci
 npm run dev        # http://127.0.0.1:4173；/api 由 Vite 代理到 127.0.0.1:8000
 ```
@@ -66,7 +72,7 @@ npm run dev        # http://127.0.0.1:4173；/api 由 Vite 代理到 127.0.0.1:8
 
 ```bash
 cd re-coach-tui
-npm install
+npm ci
 npm run build
 npm start
 ```
@@ -159,16 +165,16 @@ npm start
 
 ## 🧪 测试
 
-```bash
-# 后端
-cd recoach-server && ./.venv/Scripts/python.exe -m pytest -q
-
-# 前端（Node 内置 test runner）
-cd recoach-frontend && npm test
-
-# TUI（vitest）
-cd re-coach-tui && npm test
+```powershell
+# 在仓库根目录运行。先按上面的本地开发步骤安装各端依赖。
+Push-Location recoach-server
+.\.venv\Scripts\python.exe -m pytest -q
+Pop-Location
+npm --prefix recoach-frontend test
+npm --prefix re-coach-tui test
 ```
+
+macOS / Linux 可在仓库根目录运行 `(cd recoach-server && .venv/bin/python -m pytest -q)`。两条 npm 命令适用于三个平台。在本地模板后端和 Web 客户端都启动后，`npm --prefix recoach-frontend run smoke` 会实际创建会话并检查记忆、重试和两个对照分支。
 
 > 这里刻意不写用例数量——写死的数字会随每次加测试而腐烂，各子项目 README 也只描述覆盖范围。三个子项目都有 CI job（[.github/workflows/test.yml](.github/workflows/test.yml)）：`backend`（Python 3.10 上 pytest + 跨文件一致性审计）、`frontend`（Node 22 上类型检查 + 测试）、`tui`（typecheck + build + vitest），外加 `docker-build` 验证镜像可构建。
 

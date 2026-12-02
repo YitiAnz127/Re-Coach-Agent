@@ -68,6 +68,8 @@
 
 `node scripts/composer-stream-smoke.mjs` 使用本地模拟 SSE 与 Playwright 验证桌面、平板和手机上的输入框位置、上翻阅读、恢复跟随与多行草稿，不调用真实模型。需安装 Playwright 及 Chromium，或用 `RECOACH_PLAYWRIGHT_MODULE` 指向可用的 Playwright 模块。
 
+同一环境中运行 `node scripts/session-recovery-smoke.mjs`，可验证离线演示不会访问后端或覆盖已保存的会话、从 Performance 新建对话会返回输入框，以及真实模式下鉴权失败和会话已删除的恢复行为。
+
 ## 3. 环境要求
 
 - Node.js 22 或更高（npm 随 Node 安装；CI 使用 Node 22 自带的 npm）。
