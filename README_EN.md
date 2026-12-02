@@ -2,7 +2,7 @@
 
 [简体中文](README.md) | [English](README_EN.md)
 
-> A personalized knowledge-explanation and retrospection agent for machine learning & deep learning learning scenarios.
+> A tutor for machine learning and deep learning. Describe where you're stuck, tell it how you prefer to learn, and see which preferences shaped its next explanation.
 
 [![Tests](https://github.com/YitiAnz127/Re-Coach-Agent/actions/workflows/test.yml/badge.svg)](https://github.com/YitiAnz127/Re-Coach-Agent/actions/workflows/test.yml) [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
@@ -15,6 +15,8 @@
 ## 🚀 Quick Start
 
 ### Using Docker (recommended)
+
+Use Docker with Docker Compose 2.24 or later. On a fresh native Linux installation with standard rootful Docker, run `sudo install -d -o 10001 -g 10001 -m 0750 data` from the cloned repository so the service user can create its SQLite database.
 
 ```bash
 # Clone the repo
@@ -42,10 +44,13 @@ docker compose up -d --force-recreate backend
 
 See the [LLM configuration guide](recoach-server/README_LLM_CONFIG.md).
 
+**Try a learning session.** Open the [web client](http://127.0.0.1:4173) and send `以后讲概念先给公式再讲直觉` (give me the formula before the intuition). Then send `我想看反向传播的公式推导，从定义开始` (derive backpropagation from the definitions). Open **Performance → 本次个性化依据** to see which preference shaped the response. With the backend connected, refreshing restores the session. The standalone browser demo keeps its conversation in the current page.
+
 ### Local development
 
 ```powershell
-# Backend (run from the backend project root — the directory containing app/)
+# Open the first terminal in the repository root
+cd recoach-server
 uv venv --python 3.11 .venv
 uv pip install --python .venv -r requirements.txt
 Copy-Item .env.example .env
@@ -55,7 +60,8 @@ Copy-Item .env.example .env
 > Install `requirements.txt` locally, **not** `requirements.lock.txt`: the lock file is produced by Linux `pip freeze`, which drops environment markers, and its `uvloop` pin cannot compile on Windows — that aborts the whole install. The lock file is for the image.
 
 ```bash
-# Frontend (run from the frontend project root)
+# Open a second terminal in the repository root
+cd recoach-frontend
 npm ci
 npm run dev        # http://127.0.0.1:4173; /api is proxied to 127.0.0.1:8000 by Vite
 ```
@@ -66,7 +72,7 @@ The frontend connects to the real backend by default (`VITE_API_BASE_URL` defaul
 
 ```bash
 cd re-coach-tui
-npm install
+npm ci
 npm run build
 npm start
 ```
@@ -159,16 +165,16 @@ Minimal session state
 
 ## 🧪 Tests
 
-```bash
-# Backend
-cd recoach-server && ./.venv/Scripts/python.exe -m pytest -q
-
-# Frontend (Node built-in test runner)
-cd recoach-frontend && npm test
-
-# TUI (vitest)
-cd re-coach-tui && npm test
+```powershell
+# Run from the repository root after installing each component's dependencies.
+Push-Location recoach-server
+.\.venv\Scripts\python.exe -m pytest -q
+Pop-Location
+npm --prefix recoach-frontend test
+npm --prefix re-coach-tui test
 ```
+
+On macOS or Linux, run `(cd recoach-server && .venv/bin/python -m pytest -q)` from the repository root. The two npm commands work on all three platforms. With the local template backend and web client running, `npm --prefix recoach-frontend run smoke` creates a session and checks memory, idempotent retry and both comparison branches.
 
 > Test counts are deliberately omitted here — hardcoded numbers rot every time a test is added, and the subproject READMEs describe coverage rather than counts. All three subprojects have CI jobs ([.github/workflows/test.yml](.github/workflows/test.yml)): `backend` (pytest + cross-file consistency audit on Python 3.10), `frontend` (type checks + tests on Node 22), and `tui` (typecheck + build + vitest), plus `docker-build` to verify the images still build.
 

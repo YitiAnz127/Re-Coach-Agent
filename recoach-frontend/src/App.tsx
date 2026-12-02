@@ -103,9 +103,6 @@ export default function App() {
 
   // 一旦本轮对话已经开始，就不允许挂载时的历史恢复再覆盖它
   const sessionRef = useRef(false);
-  useEffect(() => {
-    if (sessionId || messages.length > 0) sessionRef.current = true;
-  }, [sessionId, messages.length]);
 
   const latestPresentation = useMemo<TurnPresentation | undefined>(() => {
     return [...messages].reverse().find((message) => message.presentation)?.presentation;
@@ -160,7 +157,7 @@ export default function App() {
 
   // 会话 id 落 localStorage。刷新后不再丢失整段对话。
   useEffect(() => {
-    if (!sessionId) return;
+    if (!sessionId || agentClientConfig.demoMode) return;
     try {
       window.localStorage.setItem(SESSION_STORAGE_KEY, sessionId);
     } catch {
@@ -168,17 +165,16 @@ export default function App() {
     }
   }, [sessionId]);
 
-  // 首次挂载时尝试恢复上次会话。
-  // 恢复失败（会话被清理 / 数据被删 / 后端版本不支持）时清掉这个 id 并开新会话，
-  // 否则每次刷新都会重试一个失效的 id。
+  // 演示数据只在当前页面生效。切换到演示版时保留上次的后端会话。
   useEffect(() => {
+    if (agentClientConfig.demoMode) return;
     const saved = readStoredSessionId();
     if (!saved) return;
     const controller = new AbortController();
     void fetchSessionTurns(saved, controller.signal)
       .then((turns) => {
         // 用户在恢复完成前已经发了消息：不要用历史覆盖当前对话
-        if (controller.signal.aborted || sessionRef.current || turns.length === 0) return;
+        if (controller.signal.aborted || sessionRef.current) return;
         setSessionId(saved);
         setMessages(turns.flatMap(restoredTurnToMessages));
       })
@@ -187,11 +183,9 @@ export default function App() {
         // 取消不代表会话失效，不能因此删除仍可恢复的 sessionId。
         if (controller.signal.aborted) return;
         if (error instanceof DOMException && error.name === "AbortError") return;
-        // 只有"确定用不了"的错误才允许丢弃这个 id。
-        // 网络抖动（fetch 抛 TypeError）或后端 5xx 都是可重试的瞬时故障，
-        // 一律清除会让用户在一次偶发断网后永久失去上次的对话入口——
-        // 而这里本就是为了"刷新不丢历史"才存在的。
-        if (error instanceof AgentApiError && !error.retryable) {
+        // 重新登录后仍可恢复。只移除后端确认不存在、且当前仍指向它的会话。
+        if (error instanceof AgentApiError && error.code === "SESSION_NOT_FOUND" &&
+            readStoredSessionId() === saved) {
           clearStoredSessionId();
         }
       });
@@ -207,6 +201,7 @@ export default function App() {
     appendMessages,
   }: ExecuteTurnInput) => {
     if (abortRef.current) return;
+    sessionRef.current = true;
 
     const controller = new AbortController();
     const startedAt = performance.now();
@@ -389,12 +384,13 @@ export default function App() {
     abortRef.current = null;
     setMessages([]);
     setSessionId(undefined);
+    setViewMode("chat");
     setPrompt("");
     setBusy(false);
     setActivePlan([]);
     setActiveFocus("尚未开始");
     // 必须同时清掉持久化的会话 id，否则刷新后又会把刚离开的旧会话拉回来
-    clearStoredSessionId();
+    if (!agentClientConfig.demoMode) clearStoredSessionId();
   }, []);
 
   const switchToChat = useCallback(() => setViewMode("chat"), []);
